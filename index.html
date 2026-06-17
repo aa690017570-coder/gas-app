@@ -364,8 +364,7 @@ async function syncNow() {
   if (!scriptUrl) { showToast('⚠️ 請先在設定頁填入 Script 網址'); goPage('set'); return; }
   setSyncState('syncing', '同步中…');
   try {
-    const r = await fetch(scriptUrl + '?action=getAll', { cache: 'no-cache' });
-    const d = await r.json();
+    const d = await apiCall({ action: 'getAll' });
     if (d.success) {
       customers = d.customers;
       saveLocal();
@@ -387,14 +386,19 @@ function setSyncState(state, txt) {
   dot.className = 'sync-dot ' + (state === 'online' ? '' : state === 'syncing' ? 'syncing' : 'offline');
 }
 
-async function apiCall(body) {
+async function apiCall(params) {
   if (!scriptUrl) throw new Error('未設定 Script 網址');
-  const r = await fetch(scriptUrl, {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json' }
-  });
-  return r.json();
+  // 統一用 GET，避免瀏覽器送出 OPTIONS 預檢請求
+  // （Apps Script 對 OPTIONS 預檢請求不會回應 CORS 標頭，POST 因此必定失敗）
+  const payload = encodeURIComponent(JSON.stringify(params));
+  const url = scriptUrl + '?payload=' + payload;
+  if (url.length > 7500) {
+    throw new Error('資料量過大（可能是照片解析度太高），請改用較小的照片再試一次');
+  }
+  const r = await fetch(url, { method: 'GET', cache: 'no-cache' });
+  const text = await r.text();
+  try { return JSON.parse(text); }
+  catch(e) { throw new Error('回應格式錯誤: ' + text.slice(0, 150)); }
 }
 
 // ── PAGE NAV ───────────────────────────────────────
@@ -551,13 +555,24 @@ function pickPhoto(inp) {
   const reader = new FileReader();
   reader.onload = e => {
     img.onload = () => {
-      const MAX = 900;
+      const MAX = 360;
       let w = img.width, h = img.height;
       if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
       const canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      photoData = canvas.toDataURL('image/jpeg', 0.72);
+      let quality = 0.6;
+      photoData = canvas.toDataURL('image/jpeg', quality);
+      // GET 網址長度需控制在安全範圍內（瀏覽器/伺服器上限約 8000 字元）
+      while (photoData.length > 5500 && quality > 0.2) {
+        quality -= 0.1;
+        photoData = canvas.toDataURL('image/jpeg', quality);
+      }
+      if (photoData.length > 5500) {
+        showToast('⚠️ 照片太大，請改用解析度較低的照片');
+        photoData = null;
+        return;
+      }
       document.getElementById('ppreview').src = photoData;
       document.getElementById('ppreview').style.display = 'block';
       document.getElementById('premove').style.display = 'block';
@@ -627,15 +642,20 @@ async function testConn() {
   const el = document.getElementById('connstatus');
   if (!url) { el.className = 'connstatus err'; el.textContent = '❌ 請先輸入網址'; return; }
   el.className = 'connstatus ok'; el.textContent = '🔄 測試連線中…';
+  // 先暫時套用測試用的 URL
+  const prevUrl = scriptUrl;
+  scriptUrl = url;
   try {
-    const r = await fetch(url + '?action=getAll', { cache: 'no-cache' });
-    const d = await r.json();
+    const d = await apiCall({ action: 'getAll' });
     if (d.success) {
+      el.className = 'connstatus ok';
       el.textContent = `✅ 連線成功！目前有 ${d.customers.length} 筆客戶資料`;
     } else throw new Error(d.error);
   } catch(e) {
     el.className = 'connstatus err';
-    el.textContent = '❌ 連線失敗：' + e.message + '。請確認網址正確且已設定「任何人可存取」';
+    el.textContent = '❌ 連線失敗：' + e.message + '。請確認網址正確且部署時選「任何人」可存取';
+  } finally {
+    scriptUrl = prevUrl;
   }
 }
 function saveSettings() {
