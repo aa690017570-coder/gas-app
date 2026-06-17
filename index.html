@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1b5e20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="瓦斯行">
+<title>瓦斯行客戶管理</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --g900:#1b5e20;--g800:#2e7d32;--g700:#388e3c;--g500:#4caf50;--g100:#e8f5e9;--g50:#f1f8f1;
+  --amber:#f57c00;--blue:#1565c0;--red:#c62828;--red-bg:#ffebee;
+  --bg:#f0f4f0;--card:#fff;--text:#1a1a1a;--muted:#5f6368;--border:#dadce0;
+  --radius:14px;--shadow:0 1px 6px rgba(0,0,0,.08),0 2px 12px rgba(0,0,0,.04);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:72px;font-size:15px;line-height:1.5}
+
+/* HEADER */
+.hdr{background:var(--g800);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:90;
+  display:flex;align-items:center;gap:10px}
+.hdr-logo{font-size:24px}
+.hdr-title{font-size:17px;font-weight:700;letter-spacing:.3px}
+.hdr-sub{font-size:11px;opacity:.7;margin-top:1px}
+.hdr-sync{margin-left:auto;background:rgba(255,255,255,.15);border:none;color:#fff;
+  padding:6px 10px;border-radius:20px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px}
+.hdr-sync:active{background:rgba(255,255,255,.25)}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#69f0ae;animation:pulse 2s infinite}
+.sync-dot.offline{background:#ef9a9a;animation:none}
+.sync-dot.syncing{background:#fff176;animation:spin .8s linear infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* BOTTOM NAV */
+.bnav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:.5px solid var(--border);
+  display:flex;z-index:90;safe-area-inset-bottom:env(safe-area-inset-bottom)}
+.nbtn{flex:1;border:none;background:none;padding:9px 4px 11px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  color:var(--muted);font-size:11px;font-weight:500;transition:color .12s}
+.nbtn .ni{font-size:21px;line-height:1}
+.nbtn.on{color:var(--g800)}
+
+/* PAGES */
+.pg{display:none;padding:14px 14px 0}
+.pg.on{display:block}
+
+/* STATS BAR */
+.stats{display:flex;gap:0;background:#fff;border-radius:var(--radius);
+  box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
+.stat{flex:1;text-align:center;padding:13px 4px}
+.stat+.stat{border-left:.5px solid var(--border)}
+.stat-n{font-size:22px;font-weight:700;color:var(--g800)}
+.stat-l{font-size:10px;color:var(--muted);margin-top:1px}
+
+/* SEARCH */
+.swrap{position:relative;margin-bottom:13px}
+.sicon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:17px;color:var(--muted);pointer-events:none}
+.sinput{width:100%;padding:12px 42px;border:1.5px solid var(--border);border-radius:var(--radius);
+  font-size:16px;background:#fff;outline:none;transition:border-color .15s}
+.sinput:focus{border-color:var(--g700)}
+.sclear{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted);padding:4px;display:none}
+
+/* CUSTOMER CARD */
+.ccard{background:#fff;border-radius:var(--radius);padding:13px 14px;margin-bottom:9px;
+  box-shadow:var(--shadow);cursor:pointer;transition:transform .1s;
+  border:1.5px solid transparent;active-border:var(--g500)}
+.ccard:active{transform:scale(.99)}
+.ctop{display:flex;align-items:center;gap:11px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--g100);color:var(--g800);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0}
+.cname{font-weight:600;font-size:15px}
+.cphone{color:var(--muted);font-size:13px;margin-top:1px}
+.cbadges{margin-left:auto;display:flex;gap:4px;flex-direction:column;align-items:flex-end}
+.badge{font-size:10px;padding:2px 6px;border-radius:10px;background:var(--g100);color:var(--g800);white-space:nowrap}
+.caddr{font-size:12px;color:var(--muted);margin-top:7px;display:flex;align-items:center;gap:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* EMPTY */
+.empty{text-align:center;padding:56px 24px;color:var(--muted)}
+.empty-ic{font-size:46px;opacity:.35;margin-bottom:12px}
+.empty-t{font-size:15px;margin-bottom:5px}
+.empty-s{font-size:13px;opacity:.7}
+
+/* DETAIL SHEET */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:200;display:none;align-items:flex-end}
+.overlay.on{display:flex}
+.sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-height:92vh;overflow-y:auto;
+  padding:0 0 36px;animation:up .22s ease}
+@keyframes up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.shdl{width:38px;height:4px;background:var(--border);border-radius:2px;margin:12px auto 14px}
+.shhdr{display:flex;align-items:center;gap:13px;padding:0 18px 14px;border-bottom:.5px solid var(--border)}
+.shav{width:52px;height:52px;border-radius:50%;background:var(--g100);color:var(--g800);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+.shname{font-size:19px;font-weight:700}
+.shphone{font-size:13px;color:var(--muted)}
+.shbody{padding:16px 18px}
+.dlabel{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.4px;text-transform:uppercase;margin-bottom:4px}
+.dval{font-size:14px;margin-bottom:16px;line-height:1.5}
+.dphoto{width:100%;border-radius:10px;object-fit:cover;max-height:210px;border:.5px solid var(--border);display:block;margin-bottom:16px}
+.actrow{display:flex;gap:9px;padding:0 18px;margin-bottom:10px}
+.abtn{flex:1;padding:13px 8px;border-radius:var(--radius);border:none;font-size:13px;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:opacity .12s}
+.abtn:active{opacity:.75}
+.abtn-call{background:var(--g800);color:#fff}
+.abtn-map{background:var(--blue);color:#fff}
+.abtn-del{background:var(--red-bg);color:var(--red)}
+
+/* ADD FORM */
+.fsec{background:#fff;border-radius:var(--radius);padding:15px 15px 12px;margin-bottom:13px;box-shadow:var(--shadow)}
+.fsec-h{font-size:13px;font-weight:700;color:var(--g800);margin-bottom:13px;display:flex;align-items:center;gap:6px}
+.fld{margin-bottom:13px}
+.fld label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.fld input,.fld textarea{width:100%;padding:11px 12px;border:1.5px solid var(--border);
+  border-radius:9px;font-size:15px;font-family:inherit;outline:none;background:#fafafa;transition:border-color .15s}
+.fld input:focus,.fld textarea:focus{border-color:var(--g700);background:#fff}
+.fld textarea{resize:none;height:68px}
+.fld input[readonly]{background:#f5f5f5;color:var(--muted)}
+
+.gpsbtn{width:100%;padding:12px;border:1.5px dashed var(--g700);border-radius:9px;
+  background:var(--g100);color:var(--g800);font-size:14px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:7px;transition:background .12s;margin-bottom:6px}
+.gpsbtn:active{background:#c8e6c9}
+.gpsbtn:disabled{opacity:.55;cursor:default}
+.gpstxt{font-size:12px;color:var(--muted);text-align:center;min-height:17px}
+
+.parea{border:1.5px dashed var(--border);border-radius:9px;padding:18px;text-align:center;
+  background:#fafafa;cursor:pointer;transition:border-color .15s;position:relative}
+.parea:hover{border-color:var(--g700)}
+.parea input{display:none}
+.picon{font-size:30px;color:var(--muted);margin-bottom:5px}
+.phint{font-size:12px;color:var(--muted)}
+.ppreview{width:100%;border-radius:9px;max-height:200px;object-fit:cover;display:none;margin-bottom:6px}
+.premove{background:var(--red-bg);color:var(--red);border:none;border-radius:6px;
+  padding:5px 12px;font-size:12px;cursor:pointer;font-weight:600;display:none;margin-bottom:8px}
+
+.savebtn{width:100%;padding:15px;background:var(--g800);color:#fff;border:none;border-radius:var(--radius);
+  font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 3px 14px rgba(27,94,32,.3);transition:transform .1s,opacity .12s}
+.savebtn:active{transform:scale(.98)}
+.savebtn:disabled{opacity:.55;cursor:default}
+
+/* SETTINGS */
+.setcard{background:#fff;border-radius:var(--radius);padding:16px;margin-bottom:13px;box-shadow:var(--shadow)}
+.set-h{font-size:14px;font-weight:700;margin-bottom:5px}
+.set-s{font-size:13px;color:var(--muted);margin-bottom:13px;line-height:1.6}
+.set-input{width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:9px;
+  font-size:13px;font-family:inherit;outline:none;word-break:break-all}
+.set-input:focus{border-color:var(--g700)}
+.setbtn{width:100%;padding:12px;border-radius:9px;border:none;font-size:14px;font-weight:600;
+  cursor:pointer;margin-top:9px;transition:opacity .12s}
+.setbtn:active{opacity:.75}
+.setbtn-test{background:var(--g100);color:var(--g800)}
+.setbtn-save{background:var(--g800);color:#fff;margin-top:5px}
+.connstatus{font-size:13px;margin-top:9px;padding:10px 13px;border-radius:8px;display:none}
+.connstatus.ok{background:#e8f5e9;color:#2e7d32;display:block}
+.connstatus.err{background:#ffebee;color:#c62828;display:block}
+
+.steps{background:var(--g50);border-radius:10px;padding:14px 14px;margin-bottom:0}
+.step{display:flex;gap:10px;margin-bottom:10px}
+.step:last-child{margin-bottom:0}
+.stepn{width:22px;height:22px;border-radius:50%;background:var(--g800);color:#fff;
+  font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.stept{font-size:13px;line-height:1.55;color:var(--text)}
+.stept a{color:var(--g800);font-weight:600}
+.stept code{background:#e8f5e9;color:var(--g800);padding:1px 5px;border-radius:4px;font-size:12px}
+
+/* TOAST */
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(12px);
+  background:#323232;color:#fff;padding:10px 20px;border-radius:100px;
+  font-size:13px;font-weight:500;z-index:999;opacity:0;transition:opacity .18s,transform .18s;
+  white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* SPINNER */
+.loading{text-align:center;padding:36px;color:var(--muted);font-size:14px}
+.spinner{display:inline-block;width:22px;height:22px;border:2px solid var(--border);
+  border-top-color:var(--g800);border-radius:50%;animation:spin .6s linear infinite;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-logo">🔥</div>
+  <div>
+    <div class="hdr-title">瓦斯行客戶管理</div>
+    <div class="hdr-sub">雲端同步 · 多裝置共用</div>
+  </div>
+  <button class="hdr-sync" id="sync-btn" onclick="syncNow()">
+    <div class="sync-dot offline" id="sync-dot"></div>
+    <span id="sync-txt">未連線</span>
+  </button>
+</div>
+
+<!-- SEARCH PAGE -->
+<div class="pg on" id="pg-search">
+  <div class="stats">
+    <div class="stat"><div class="stat-n" id="s-total">—</div><div class="stat-l">客戶總數</div></div>
+    <div class="stat"><div class="stat-n" id="s-gps">—</div><div class="stat-l">有GPS</div></div>
+    <div class="stat"><div class="stat-n" id="s-photo">—</div><div class="stat-l">有照片</div></div>
+  </div>
+  <div class="swrap">
+    <span class="sicon">🔍</span>
+    <input class="sinput" type="search" id="sinput" placeholder="電話、姓名或地址…" autocomplete="off" inputmode="search">
+    <button class="sclear" id="sclear" onclick="clearSearch()">✕</button>
+  </div>
+  <div id="results"></div>
+</div>
+
+<!-- ADD PAGE -->
+<div class="pg" id="pg-add">
+  <div class="fsec">
+    <div class="fsec-h">👤 基本資料</div>
+    <div class="fld"><label>客戶姓名 <span style="color:var(--red)">*</span></label>
+      <input type="text" id="f-name" placeholder="例：王小明" autocomplete="off"></div>
+    <div class="fld"><label>聯絡電話 <span style="color:var(--red)">*</span></label>
+      <input type="tel" id="f-phone" placeholder="例：0912345678" inputmode="tel" autocomplete="off"></div>
+    <div class="fld"><label>備注（瓦斯規格、需搬運…）</label>
+      <textarea id="f-note" placeholder="例：20公斤桶、需上二樓、每月固定配送"></textarea></div>
+  </div>
+  <div class="fsec">
+    <div class="fsec-h">📍 地址與位置</div>
+    <div class="fld"><label>地址</label>
+      <input type="text" id="f-addr" placeholder="例：台中市西區民生路 123 號" autocomplete="off"></div>
+    <button class="gpsbtn" id="gpsbtn" onclick="getGPS()">📡 取得目前 GPS 位置</button>
+    <div class="fld" style="margin-bottom:0">
+      <input type="text" id="f-gps" placeholder="GPS 座標（自動填入）" readonly>
+    </div>
+    <div class="gpstxt" id="gpstxt"></div>
+  </div>
+  <div class="fsec">
+    <div class="fsec-h">📷 門口照片</div>
+    <img id="ppreview" class="ppreview">
+    <button class="premove" id="premove" onclick="removePhoto()">✕ 移除照片</button>
+    <div class="parea" id="parea" onclick="document.getElementById('f-photo').click()">
+      <input type="file" id="f-photo" accept="image/*" capture="environment" onchange="pickPhoto(this)">
+      <div class="picon" id="picon">📷</div>
+      <div class="phint" id="phint">拍照或從相簿選取</div>
+    </div>
+  </div>
+  <button class="savebtn" id="savebtn" onclick="saveCustomer()">☁️ 儲存到雲端</button>
+  <div style="height:14px"></div>
+</div>
+
+<!-- SETTINGS PAGE -->
+<div class="pg" id="pg-set">
+  <div class="setcard">
+    <div class="set-h">⚙️ 設定 Google 試算表連線</div>
+    <div class="set-s">填入你的 Google Apps Script 網址後，所有手機資料會自動同步，且永久備份在 Google 雲端。</div>
+    <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px">Apps Script 網址</label>
+    <input class="set-input" type="url" id="script-url" placeholder="https://script.google.com/macros/s/…/exec">
+    <button class="setbtn setbtn-test" onclick="testConn()">🔗 測試連線</button>
+    <button class="setbtn setbtn-save" onclick="saveSettings()">💾 儲存設定</button>
+    <div class="connstatus" id="connstatus"></div>
+  </div>
+
+  <div class="setcard">
+    <div class="set-h">📋 設定步驟（第一次使用）</div>
+    <div class="steps">
+      <div class="step"><div class="stepn">1</div><div class="stept">前往 <a href="https://sheets.new" target="_blank">sheets.new</a> 建立一個新的 Google 試算表，命名為「瓦斯行客戶」</div></div>
+      <div class="step"><div class="stepn">2</div><div class="stept">點選上方選單「擴充功能」→「Apps Script」，開啟程式編輯器</div></div>
+      <div class="step"><div class="stepn">3</div><div class="stept">把 <code>gas-script.gs</code> 檔案裡的程式碼全部複製貼上，取代原有內容</div></div>
+      <div class="step"><div class="stepn">4</div><div class="stept">點「部署」→「新增部署」→ 選「網路應用程式」，執行身分選「我」，誰可以存取選「任何人」，按「部署」</div></div>
+      <div class="step"><div class="stepn">5</div><div class="stept">複製產生的「網路應用程式 URL」，貼到上方欄位，按「測試連線」</div></div>
+      <div class="step"><div class="stepn">6</div><div class="stept">測試成功後按「儲存設定」，其他手機也重複此步驟（貼同一個網址）即可共用資料</div></div>
+    </div>
+  </div>
+
+  <div class="setcard">
+    <div class="set-h">📱 安裝到手機桌面</div>
+    <div class="set-s">
+      <strong>iPhone：</strong>用 Safari 開啟 → 點下方分享按鈕 →「加入主畫面」<br><br>
+      <strong>Android：</strong>用 Chrome 開啟 → 右上角選單 →「新增到主畫面」或「安裝應用程式」
+    </div>
+  </div>
+
+  <div class="setcard">
+    <div class="set-h">🗄️ 資料備份說明</div>
+    <div class="set-s">
+      所有資料已存在你的 Google 試算表，可隨時在電腦開啟查看或匯出成 Excel。<br><br>
+      手機遺失、損壞、換新機 → 重新安裝此 App，輸入同一個網址即可，<strong>資料一筆都不會少</strong>。
+    </div>
+  </div>
+  <div style="height:10px"></div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <button class="nbtn on" id="nb-search" onclick="goPage('search')">
+    <span class="ni">🔍</span>查詢
+  </button>
+  <button class="nbtn" id="nb-add" onclick="goPage('add')">
+    <span class="ni">➕</span>新增
+  </button>
+  <button class="nbtn" id="nb-set" onclick="goPage('set')">
+    <span class="ni">⚙️</span>設定
+  </button>
+</div>
+
+<!-- DETAIL OVERLAY -->
+<div class="overlay" id="overlay" onclick="closeSheet(event)">
+  <div class="sheet">
+    <div class="shdl"></div>
+    <div class="shhdr">
+      <div class="shav" id="d-av"></div>
+      <div><div class="shname" id="d-name"></div><div class="shphone" id="d-phone"></div></div>
+    </div>
+    <div class="shbody">
+      <div class="actrow" style="padding:0;margin-bottom:14px">
+        <button class="abtn abtn-call" onclick="doCall()">📞 撥打電話</button>
+        <button class="abtn abtn-map" id="d-map" onclick="doMap()">🗺️ 導航</button>
+      </div>
+      <div id="d-addr-sec"><div class="dlabel">地址</div><div class="dval" id="d-addr"></div></div>
+      <div id="d-gps-sec"><div class="dlabel">GPS 座標</div><div class="dval" id="d-gps"></div></div>
+      <div id="d-note-sec"><div class="dlabel">備注</div><div class="dval" id="d-note"></div></div>
+      <div id="d-photo-sec"><div class="dlabel">門口照片</div><img id="d-photo" class="dphoto"></div>
+    </div>
+    <div class="actrow"><button class="abtn abtn-del" onclick="doDelete()">🗑️ 刪除此客戶</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────
+const LKEY = 'gas_v3';
+const SKEY = 'gas_script_url';
+let customers = [];
+let scriptUrl = '';
+let selId = null;
+let gpsCoords = null;
+let photoData = null;
+let isOnline = false;
+let debounce = null;
+
+// ── INIT ───────────────────────────────────────────
+function init() {
+  scriptUrl = localStorage.getItem(SKEY) || '';
+  if (scriptUrl) document.getElementById('script-url').value = scriptUrl;
+  loadLocal();
+  renderSearch('');
+  updateStats();
+  if (scriptUrl) syncNow();
+  document.getElementById('sinput').addEventListener('input', e => {
+    const v = e.target.value;
+    document.getElementById('sclear').style.display = v ? 'block' : 'none';
+    clearTimeout(debounce);
+    debounce = setTimeout(() => renderSearch(v), 130);
+  });
+}
+
+// ── LOCAL STORAGE ──────────────────────────────────
+function loadLocal() {
+  try { customers = JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { customers = []; }
+}
+function saveLocal() {
+  localStorage.setItem(LKEY, JSON.stringify(customers));
+}
+
+// ── SYNC WITH GOOGLE ───────────────────────────────
+async function syncNow() {
+  if (!scriptUrl) { showToast('⚠️ 請先在設定頁填入 Script 網址'); goPage('set'); return; }
+  setSyncState('syncing', '同步中…');
+  try {
+    const r = await fetch(scriptUrl + '?action=getAll', { cache: 'no-cache' });
+    const d = await r.json();
+    if (d.success) {
+      customers = d.customers;
+      saveLocal();
+      isOnline = true;
+      setSyncState('online', '已同步');
+      renderSearch(document.getElementById('sinput').value);
+      updateStats();
+    } else throw new Error(d.error);
+  } catch(e) {
+    isOnline = false;
+    setSyncState('offline', '離線模式');
+    showToast('⚠️ 無法連線，顯示本機資料');
+  }
+}
+
+function setSyncState(state, txt) {
+  const dot = document.getElementById('sync-dot');
+  document.getElementById('sync-txt').textContent = txt;
+  dot.className = 'sync-dot ' + (state === 'online' ? '' : state === 'syncing' ? 'syncing' : 'offline');
+}
+
+async function apiCall(body) {
+  if (!scriptUrl) throw new Error('未設定 Script 網址');
+  const r = await fetch(scriptUrl, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' }
+  });
+  return r.json();
+}
+
+// ── PAGE NAV ───────────────────────────────────────
+function goPage(p) {
+  document.querySelectorAll('.pg').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.nbtn').forEach(x => x.classList.remove('on'));
+  document.getElementById('pg-' + p).classList.add('on');
+  document.getElementById('nb-' + p).classList.add('on');
+  if (p === 'search') { renderSearch(document.getElementById('sinput').value); updateStats(); }
+}
+
+// ── STATS ──────────────────────────────────────────
+function updateStats() {
+  document.getElementById('s-total').textContent = customers.length;
+  document.getElementById('s-gps').textContent = customers.filter(c => c.lat).length;
+  document.getElementById('s-photo').textContent = customers.filter(c => c.photo).length;
+}
+
+// ── SEARCH / RENDER ────────────────────────────────
+function clearSearch() {
+  document.getElementById('sinput').value = '';
+  document.getElementById('sclear').style.display = 'none';
+  renderSearch('');
+}
+
+function renderSearch(q) {
+  const el = document.getElementById('results');
+  const qq = (q || '').trim();
+  if (!scriptUrl && !customers.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-ic">⚙️</div>
+      <div class="empty-t">請先完成設定</div>
+      <div class="empty-s">到「設定」頁填入 Google Script 網址</div></div>`;
+    return;
+  }
+  let list = customers;
+  if (qq) list = customers.filter(c =>
+    (c.phone||'').includes(qq) || (c.name||'').includes(qq) || (c.addr||'').includes(qq));
+  if (!list.length) {
+    el.innerHTML = qq
+      ? `<div class="empty"><div class="empty-ic">🔍</div><div class="empty-t">找不到「${esc(qq)}」</div><div class="empty-s">試試電話號碼或姓名</div></div>`
+      : `<div class="empty"><div class="empty-ic">🏠</div><div class="empty-t">還沒有客戶資料</div><div class="empty-s">點下方「新增」開始登記第一位客戶</div></div>`;
+    return;
+  }
+  const header = qq
+    ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">搜尋到 ${list.length} 筆結果</div>`
+    : `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">共 ${customers.length} 位客戶</div>`;
+  el.innerHTML = header + list.map(cardHTML).join('');
+}
+
+function cardHTML(c) {
+  const addr = c.addr || (c.lat ? `${(+c.lat).toFixed(5)}, ${(+c.lng).toFixed(5)}` : '無地址');
+  const badges = [(c.lat ? '📡 GPS' : ''), (c.photo ? '📷 照片' : '')].filter(Boolean)
+    .map(b => `<span class="badge">${b}</span>`).join('');
+  return `<div class="ccard" onclick="showDetail('${c.id}')">
+    <div class="ctop">
+      <div class="av">${(c.name||'?').slice(-2)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="cname">${esc(c.name)}</div>
+        <div class="cphone">📞 ${esc(c.phone)}</div>
+      </div>
+      <div class="cbadges">${badges}</div>
+    </div>
+    <div class="caddr">📍 ${esc(addr)}</div>
+  </div>`;
+}
+
+// ── DETAIL ─────────────────────────────────────────
+function showDetail(id) {
+  const c = customers.find(x => x.id === id);
+  if (!c) return;
+  selId = id;
+  document.getElementById('d-av').textContent = (c.name||'?').slice(-2);
+  document.getElementById('d-name').textContent = c.name || '';
+  document.getElementById('d-phone').textContent = c.phone || '';
+  tog('d-addr-sec', !!c.addr); if (c.addr) document.getElementById('d-addr').textContent = c.addr;
+  const hasGps = !!(c.lat && c.lng);
+  tog('d-gps-sec', hasGps);
+  if (hasGps) document.getElementById('d-gps').textContent = `${(+c.lat).toFixed(6)}, ${(+c.lng).toFixed(6)}`;
+  tog('d-note-sec', !!c.note); if (c.note) document.getElementById('d-note').textContent = c.note;
+  tog('d-photo-sec', !!c.photo);
+  if (c.photo) document.getElementById('d-photo').src = c.photo;
+  document.getElementById('d-map').style.display = (hasGps || c.addr) ? '' : 'none';
+  document.getElementById('overlay').classList.add('on');
+  document.body.style.overflow = 'hidden';
+}
+function tog(id, show) { document.getElementById(id).style.display = show ? '' : 'none'; }
+function closeSheet(e) {
+  if (e.target === document.getElementById('overlay')) {
+    document.getElementById('overlay').classList.remove('on');
+    document.body.style.overflow = '';
+  }
+}
+function doCall() {
+  const c = customers.find(x => x.id === selId);
+  if (c) window.location.href = 'tel:' + c.phone;
+}
+function doMap() {
+  const c = customers.find(x => x.id === selId);
+  if (!c) return;
+  const url = (c.lat && c.lng)
+    ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.addr)}`;
+  window.open(url, '_blank');
+}
+async function doDelete() {
+  const c = customers.find(x => x.id === selId);
+  if (!c || !confirm(`確定刪除「${c.name}」？`)) return;
+  document.getElementById('overlay').classList.remove('on');
+  document.body.style.overflow = '';
+  setSyncState('syncing', '刪除中…');
+  try {
+    if (scriptUrl) {
+      const r = await apiCall({ action: 'delete', id: selId });
+      if (!r.success) throw new Error(r.error);
+    }
+    customers = customers.filter(x => x.id !== selId);
+    saveLocal();
+    setSyncState('online', '已同步');
+    showToast('✅ 已刪除');
+    renderSearch(document.getElementById('sinput').value);
+    updateStats();
+  } catch(e) {
+    setSyncState('offline', '刪除失敗');
+    showToast('❌ 刪除失敗：' + e.message);
+  }
+}
+
+// ── GPS ────────────────────────────────────────────
+function getGPS() {
+  const btn = document.getElementById('gpsbtn');
+  const txt = document.getElementById('gpstxt');
+  const inp = document.getElementById('f-gps');
+  if (!navigator.geolocation) { txt.textContent = '❌ 此裝置不支援 GPS'; return; }
+  btn.disabled = true; btn.textContent = '⏳ 定位中…'; txt.textContent = '正在取得位置…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    gpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    inp.value = `${gpsCoords.lat.toFixed(6)}, ${gpsCoords.lng.toFixed(6)}`;
+    txt.textContent = '✅ 定位成功';
+    btn.textContent = '📡 重新取得 GPS';
+    btn.disabled = false;
+  }, err => {
+    const m = {1:'請允許位置存取',2:'無法取得位置',3:'定位逾時'};
+    txt.textContent = '❌ ' + (m[err.code]||'失敗');
+    btn.textContent = '📡 重試';
+    btn.disabled = false;
+  }, { enableHighAccuracy: true, timeout: 12000 });
+}
+
+// ── PHOTO ──────────────────────────────────────────
+function pickPhoto(inp) {
+  const file = inp.files[0];
+  if (!file) return;
+  const img = new Image();
+  const reader = new FileReader();
+  reader.onload = e => {
+    img.onload = () => {
+      const MAX = 900;
+      let w = img.width, h = img.height;
+      if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      photoData = canvas.toDataURL('image/jpeg', 0.72);
+      document.getElementById('ppreview').src = photoData;
+      document.getElementById('ppreview').style.display = 'block';
+      document.getElementById('premove').style.display = 'block';
+      document.getElementById('picon').style.display = 'none';
+      document.getElementById('phint').textContent = '點擊更換照片';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function removePhoto() {
+  photoData = null;
+  document.getElementById('ppreview').style.display = 'none';
+  document.getElementById('premove').style.display = 'none';
+  document.getElementById('picon').style.display = '';
+  document.getElementById('phint').textContent = '拍照或從相簿選取';
+  document.getElementById('f-photo').value = '';
+}
+
+// ── SAVE ───────────────────────────────────────────
+async function saveCustomer() {
+  const name = document.getElementById('f-name').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  const addr = document.getElementById('f-addr').value.trim();
+  const note = document.getElementById('f-note').value.trim();
+  if (!name) { showToast('⚠️ 請輸入姓名'); return; }
+  if (!phone) { showToast('⚠️ 請輸入電話'); return; }
+  if (!addr && !gpsCoords) { showToast('⚠️ 請輸入地址或取得 GPS 位置'); return; }
+  const dup = customers.find(c => c.phone === phone);
+  if (dup && !confirm(`電話 ${phone} 已有客戶「${dup.name}」，仍要新增？`)) return;
+  const c = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,5),
+    name, phone, addr, note,
+    lat: gpsCoords ? gpsCoords.lat : '',
+    lng: gpsCoords ? gpsCoords.lng : '',
+    photo: photoData || '',
+    createdAt: new Date().toISOString()
+  };
+  const btn = document.getElementById('savebtn');
+  btn.disabled = true; btn.textContent = '☁️ 儲存中…';
+  try {
+    if (scriptUrl) {
+      const r = await apiCall({ action: 'add', data: c });
+      if (!r.success) throw new Error(r.error);
+    }
+    customers.unshift(c);
+    saveLocal();
+    // reset
+    ['f-name','f-addr','f-note'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('f-phone').value = '';
+    document.getElementById('f-gps').value = '';
+    document.getElementById('gpstxt').textContent = '';
+    gpsCoords = null;
+    removePhoto();
+    btn.disabled = false; btn.textContent = '☁️ 儲存到雲端';
+    showToast(`✅ 已儲存「${name}」`);
+    goPage('search');
+  } catch(e) {
+    btn.disabled = false; btn.textContent = '☁️ 儲存到雲端';
+    showToast('❌ 儲存失敗：' + e.message);
+  }
+}
+
+// ── SETTINGS ───────────────────────────────────────
+async function testConn() {
+  const url = document.getElementById('script-url').value.trim();
+  const el = document.getElementById('connstatus');
+  if (!url) { el.className = 'connstatus err'; el.textContent = '❌ 請先輸入網址'; return; }
+  el.className = 'connstatus ok'; el.textContent = '🔄 測試連線中…';
+  try {
+    const r = await fetch(url + '?action=getAll', { cache: 'no-cache' });
+    const d = await r.json();
+    if (d.success) {
+      el.textContent = `✅ 連線成功！目前有 ${d.customers.length} 筆客戶資料`;
+    } else throw new Error(d.error);
+  } catch(e) {
+    el.className = 'connstatus err';
+    el.textContent = '❌ 連線失敗：' + e.message + '。請確認網址正確且已設定「任何人可存取」';
+  }
+}
+function saveSettings() {
+  scriptUrl = document.getElementById('script-url').value.trim();
+  if (!scriptUrl) { showToast('⚠️ 請輸入網址'); return; }
+  localStorage.setItem(SKEY, scriptUrl);
+  showToast('✅ 設定已儲存，正在同步資料…');
+  syncNow();
+  goPage('search');
+}
+
+// ── UTIL ───────────────────────────────────────────
+function esc(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+init();
+</script>
+</body>
+</html>
